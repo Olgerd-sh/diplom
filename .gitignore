@@ -1,0 +1,25 @@
+# Папка с плагинами и кэшем Terraform
+.terraform/
+
+# Файлы состояния (критично не коммитить!)
+*.tfstate
+*.tfstate.*
+
+# Файл блокировки версий провайдеров
+.terraform.lock.hcl
+
+# Переменные и секреты
+.env
+*.key
+*.pem
+*.crt
+*.json
+
+# Локальные конфиги
+terraform.rc
+
+# IDE и системные файлы
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
