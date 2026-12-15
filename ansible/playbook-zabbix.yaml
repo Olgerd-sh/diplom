@@ -1,0 +1,93 @@
+---
+- name: "Install and configure Zabbix server"
+  hosts: zabbix
+  become: true
+
+  tasks:
+    - name: "1/8 Install postgresql and python driver"
+      apt:
+        name:
+          - postgresql
+          - python3-psycopg2
+        state: present
+        update_cache: yes
+
+    - name: "2/8 Download zabbix-release"
+      get_url:
+        url: "{{ zabbix_release_url }}"
+        dest: "{{ zabbix_release_path }}"
+        mode: "0644"
+
+    - name: "3/8 Install zabbix-release"
+      apt:
+        deb: "{{ zabbix_release_path }}"
+
+    - name: "4/8 Install zabbix server packages"
+      apt:
+        name:
+          - zabbix-server-pgsql
+          - zabbix-frontend-php
+          - php8.2-pgsql
+          - zabbix-apache-conf
+          - zabbix-sql-scripts
+          - zabbix-agent
+          - sudo
+        state: present
+        update_cache: yes
+
+    - name: "5/8 Create zabbix database user (idempotent)"
+      community.postgresql.postgresql_user:
+        name: zabbix
+        password: "{{ zabbix_db_password }}"
+      become_user: postgres
+
+    - name: "6/8 Create zabbix database (idempotent)"
+      community.postgresql.postgresql_db:
+        name: zabbix
+        owner: zabbix
+      become_user: postgres
+
+    - name: "7/8 Prepare marker directory"
+      file:
+        path: /var/lib/zabbix
+        state: directory
+        owner: zabbix
+        group: zabbix
+        mode: "0755"
+
+    - name: "7/8 Import initial schema (only once)"
+      shell: |
+        set -o pipefail
+        zcat /usr/share/zabbix-sql-scripts/postgresql/server.sql.gz | sudo -u zabbix psql zabbix \
+        && touch /var/lib/zabbix/.schema_imported
+      args:
+        executable: /bin/bash
+        creates: /var/lib/zabbix/.schema_imported
+
+
+
+
+    - name: "8/8 Set DBPassword in zabbix_server.conf"
+      lineinfile:
+        path: /etc/zabbix/zabbix_server.conf
+        regexp: '^#?\s*DBPassword='
+        line: "DBPassword={{ zabbix_db_password }}"
+      notify: Restart zabbix-server
+
+    - name: "Enable and start zabbix-server"
+      systemd:
+        name: zabbix-server
+        enabled: true
+        state: started
+
+    - name: "Enable and start apache2"
+      systemd:
+        name: apache2
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Restart zabbix-server
+      systemd:
+        name: zabbix-server
+        state: restarted

@@ -1,0 +1,30 @@
+[nginx_web]
+nginx-web-1 ansible_host=192.168.10.3
+nginx-web-2 ansible_host=192.168.20.3
+
+[zabbix]
+zabbix ansible_host=192.168.30.4
+
+[elasticsearch_servers]
+elasticsearch ansible_host=192.168.10.4
+
+[kibana_servers]
+kibana ansible_host=192.168.30.5
+
+[bastion]
+bastion ansible_host=153.51.173.173
+
+[zabbix_agents]
+nginx-web-1
+nginx-web-2
+elasticsearch
+kibana
+
+[nginx_web:vars]
+ansible_ssh_common_args='-o ProxyCommand="ssh -W %h:%p -o StrictHostKeyChecking=no shablevsky@153.51.173.173"'
+
+[elasticsearch_servers:vars]
+ansible_ssh_common_args='-o ProxyCommand="ssh -W %h:%p -o StrictHostKeyChecking=no shablevsky@153.51.173.173"'
+
+[all:vars]
+ansible_user=shablevsky

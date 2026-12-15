@@ -1,0 +1,45 @@
+---
+- name: Install and configure Filebeat 7.17.9
+  hosts: nginx_web
+  become: true
+
+  tasks:
+    - name: Remove legacy Elastic repository
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/apt/sources.list.d/elastic-7.x.list
+        - /etc/apt/sources.list.d/elastic-7.x.sources
+
+    - name: Copy Filebeat package
+      ansible.builtin.copy:
+        src: files/filebeat-7.17.9-amd64.deb
+        dest: /tmp/filebeat-7.17.9-amd64.deb
+        mode: "0644"
+
+    - name: Install Filebeat 7.17.9 from local package
+      ansible.builtin.apt:
+        deb: /tmp/filebeat-7.17.9-amd64.deb
+
+    - name: Deploy filebeat.yml
+      ansible.builtin.template:
+        src: filebeat.yml.j2
+        dest: /etc/filebeat/filebeat.yml
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart filebeat
+
+    - name: Enable and start Filebeat
+      ansible.builtin.systemd:
+        name: filebeat
+        enabled: true
+        state: started
+        daemon_reload: true
+
+  handlers:
+    - name: Restart filebeat
+      ansible.builtin.systemd:
+        name: filebeat
+        state: restarted

@@ -1,0 +1,16 @@
+filebeat.inputs:
+  - type: filestream
+    id: nginx-logs
+    enabled: true
+    paths:
+      - /var/log/nginx/access.log
+      - /var/log/nginx/error.log
+    tags: ["nginx", "web"]
+
+setup.ilm.enabled: false
+setup.template.name: "nginx-logs"
+setup.template.pattern: "nginx-logs-*"
+
+output.elasticsearch:
+  hosts: ["http://192.168.10.4:9200"]
+  index: "nginx-logs-%{[agent.hostname]}-%{+yyyy.MM.dd}"

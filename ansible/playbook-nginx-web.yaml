@@ -1,0 +1,63 @@
+---
+- name: "Install and configure Nginx on web nodes"
+  hosts: nginx_web
+  become: true
+
+  vars:
+    site_name: "gradwork-site"
+
+  tasks:
+    - name: "1/4 Install nginx"
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+
+    - name: "2/4 Deploy site configuration"
+      ansible.builtin.copy:
+        src: nginx-site.conf
+        dest: /etc/nginx/sites-available/{{ site_name }}.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart nginx
+
+    - name: "2.5/4 Deploy index page"
+      ansible.builtin.template:
+        src: templates/index.html.j2
+
+        dest: /var/www/html/index.html
+        owner: www-data
+        group: www-data
+        mode: "0644"
+
+    - name: "3/4 Enable site (symlink)"
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/{{ site_name }}.conf
+        dest: /etc/nginx/sites-enabled/{{ site_name }}.conf
+        state: link
+      notify: Restart nginx
+
+    - name: "3.5/4 Remove default nginx site"
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Restart nginx
+
+    - name: "4/4 Validate nginx config and enable service"
+      block:
+        - name: "Test nginx configuration"
+          ansible.builtin.command: nginx -t
+          changed_when: false
+
+        - name: "Enable and start nginx"
+          ansible.builtin.systemd:
+            name: nginx
+            enabled: true
+            state: started
+
+  handlers:
+    - name: Restart nginx
+      ansible.builtin.systemd:
+        name: nginx
+        state: restarted

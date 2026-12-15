@@ -1,0 +1,66 @@
+---
+- name: "Install and configure Elasticsearch"
+  hosts: elasticsearch
+  become: true
+
+  vars:
+    es_version: "7.17.9"
+    es_package_url: "https://mirror.yandex.ru/mirrors/elastic/7/pool/main/e/elasticsearch/elasticsearch-{{ es_version }}-amd64.deb"
+    es_package_path: "/tmp/elasticsearch-{{ es_version }}-amd64.deb"
+
+  tasks:
+    - name: "1/5 Install prerequisites"
+      ansible.builtin.apt:
+        name:
+          - gnupg
+          - apt-transport-https
+        state: present
+        update_cache: true
+
+    - name: "2/5 Download Elasticsearch package"
+      ansible.builtin.get_url:
+        url: "{{ es_package_url }}"
+        dest: "{{ es_package_path }}"
+        mode: "0644"
+
+    - name: "3/5 Install Elasticsearch package"
+      ansible.builtin.apt:
+        deb: "{{ es_package_path }}"
+
+    - name: "4/5 Deploy elasticsearch.yml"
+      ansible.builtin.copy:
+        src: elasticsearch.yml          # файл лежит рядом с плейбуком (или в files/)
+        dest: /etc/elasticsearch/elasticsearch.yml
+        owner: root
+        group: elasticsearch
+        mode: "0660"
+      notify: Restart elasticsearch
+
+    - name: "4.5/5 Set vm.max_map_count (sysctl)"
+      ansible.posix.sysctl:
+        name: vm.max_map_count
+        value: "262144"
+        state: present
+        reload: true
+
+    - name: "4.6/5 Check vm.max_map_count"
+      ansible.builtin.command: sysctl -n vm.max_map_count
+      register: map_count
+      changed_when: false
+
+    - name: "4.7/5 Fail if map count is wrong"
+      ansible.builtin.fail:
+        msg: "vm.max_map_count = {{ map_count.stdout }}, expected 262144"
+      when: map_count.stdout | int < 262144
+
+    - name: "5/5 Enable and start Elasticsearch"
+      ansible.builtin.systemd:
+        name: elasticsearch
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Restart elasticsearch
+      ansible.builtin.systemd:
+        name: elasticsearch
+        state: restarted

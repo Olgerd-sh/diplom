@@ -1,0 +1,47 @@
+---
+- name: "Install and configure Zabbix agent"
+  hosts: zabbix_agents
+  become: true
+
+  vars:
+    zabbix_release_url: "https://repo.zabbix.com/zabbix/6.0/debian/pool/main/z/zabbix-release/zabbix-release_6.0-5+debian12_all.deb"
+    zabbix_release_path: "/tmp/zabbix-release.deb"
+    zabbix_server_ip: "192.168.30.4"  
+
+  tasks:
+    - name: "1/5 Download zabbix-release package"
+      get_url:
+        url: "{{ zabbix_release_url }}"
+        dest: "{{ zabbix_release_path }}"
+        mode: "0644"
+
+    - name: "2/5 Install zabbix-release"
+      apt:
+        deb: "{{ zabbix_release_path }}"
+
+    - name: "3/5 Install zabbix-agent"
+      apt:
+        name: zabbix-agent
+        state: present
+        update_cache: yes
+
+    - name: "4/5 Deploy zabbix_agentd.conf"
+      template:
+        src: zabbix_agentd.conf.j2
+        dest: /etc/zabbix/zabbix_agentd.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart zabbix-agent
+
+    - name: "5/5 Enable and start zabbix-agent"
+      systemd:
+        name: zabbix-agent
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Restart zabbix-agent
+      systemd:
+        name: zabbix-agent
+        state: restarted

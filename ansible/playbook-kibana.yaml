@@ -1,0 +1,49 @@
+---
+- name: "Download and install Kibana"
+  hosts: kibana
+  become: true
+
+  vars:
+    kibana_version: "7.17.9"
+    kibana_package_url: "https://mirror.yandex.ru/mirrors/elastic/7/pool/main/k/kibana/kibana-{{ kibana_version }}-amd64.deb"
+    kibana_package_path: "/tmp/kibana-{{ kibana_version }}-amd64.deb"
+
+  tasks:
+    - name: "1/5 Install prerequisites"
+      ansible.builtin.apt:
+        name:
+          - gnupg
+          - apt-transport-https
+        state: present
+        update_cache: true
+
+    - name: "2/5 Download Kibana package"
+      ansible.builtin.get_url:
+        url: "{{ kibana_package_url }}"
+        dest: "{{ kibana_package_path }}"
+        mode: "0644"
+
+    - name: "3/5 Install Kibana package"
+      ansible.builtin.apt:
+        deb: "{{ kibana_package_path }}"
+
+    - name: "4/5 Deploy kibana.yml"
+      ansible.builtin.copy:
+        src: kibana.yml
+        dest: /etc/kibana/kibana.yml
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart kibana
+
+    - name: "5/5 Enable and start Kibana"
+      ansible.builtin.systemd:
+        name: kibana
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Restart kibana
+      ansible.builtin.systemd:
+        name: kibana
+        state: restarted
